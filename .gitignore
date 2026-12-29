@@ -1,0 +1,22 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+=======
+crash.log
+
+# Sensitive files
+*.tfvars
+*.tfvars.json
+
+
+# OS files
+.DS_Store
+
+.terraform
+.terraform.lock.hcl
+.terraform.tfstate.lock.info
+terraform.tfstate
+terraform.tfstate.backupterraform.tfvars
+>>>>>>> f888db2 (scripts and RDS update)

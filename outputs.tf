@@ -115,11 +115,3 @@ output "eks_enabled_cluster_logs" {
   description = "Enabled EKS control plane logs"
   value       = aws_eks_cluster.main.enabled_cluster_log_types
 }
-
-############################################
-# Route 53 Nameservers
-############################################
-
-output "route53_nameservers" {
-  value = aws_route53_zone.main.name_servers
-}

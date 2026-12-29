@@ -3,7 +3,7 @@
 ############################################
 
 resource "aws_lb" "alb" {
-  name               = "eks-alb"
+  name               = "eks-alb-${var.env}"
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb_sg.id]
@@ -11,11 +11,10 @@ resource "aws_lb" "alb" {
 
   enable_deletion_protection = false
   drop_invalid_header_fields = true
-  enable_http2               = true
   desync_mitigation_mode     = "strictest"
   idle_timeout               = 60
+  enable_http2               = true
 
-  # S3 Access Logging
   access_logs {
     bucket  = aws_s3_bucket.alb_logs.id
     prefix  = "alb"
@@ -33,39 +32,58 @@ resource "aws_lb" "alb" {
 }
 
 ############################################
-# HTTPS Target Group
+# HTTP Backend Target Group
 ############################################
 
-resource "aws_lb_target_group" "eks_https" {
-  name        = "eks-https-tg"
-  port        = 30443
-  protocol    = "HTTPS"
+resource "aws_lb_target_group" "eks_http" {
+  name        = "eks-http-tg-${var.env}"
+  port        = 30080
+  protocol    = "HTTP"
   target_type = "instance"
   vpc_id      = aws_vpc.main_vpc.id
 
   deregistration_delay = 30
 
-  # HTTPS Health Checks
   health_check {
     enabled             = true
-    protocol            = "HTTPS"
+    protocol            = "HTTP"
     port                = "traffic-port"
-    path                = "/health"
+    path                = "/"
     healthy_threshold   = 2
     unhealthy_threshold = 3
     timeout             = 5
     interval            = 30
-    matcher             = "200"
+    matcher             = "200-399"
   }
 
   tags = {
-    Name        = "EKS-HTTPS-TargetGroup"
+    Name        = "EKS-HTTP-TargetGroup"
     Environment = var.env
   }
 }
 
 ############################################
-# HTTPS Listener
+# HTTP to HTTPS Redirect
+############################################
+
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.alb.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type = "redirect"
+
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+############################################
+# HTTPS Listener - TLS Termination
 ############################################
 
 resource "aws_lb_listener" "https" {
@@ -74,10 +92,10 @@ resource "aws_lb_listener" "https" {
   protocol          = "HTTPS"
 
   ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn = aws_acm_certificate_validation.alb_cert.certificate_arn
+  certificate_arn = aws_acm_certificate.alb_cert.arn
 
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.eks_https.arn
+    target_group_arn = aws_lb_target_group.eks_http.arn
   }
 }

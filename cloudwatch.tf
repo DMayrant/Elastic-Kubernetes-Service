@@ -80,7 +80,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_targets" {
 
   dimensions = {
     LoadBalancer = aws_lb.alb.arn_suffix
-    TargetGroup  = aws_lb_target_group.eks_https.arn_suffix
+    TargetGroup  = aws_lb_target_group.eks_http.arn_suffix
   }
 
   alarm_actions      = [aws_sns_topic.cloudwatch_alerts.arn]
@@ -105,31 +105,6 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
 
   dimensions = {
     LoadBalancer = aws_lb.alb.arn_suffix
-  }
-
-  alarm_actions      = [aws_sns_topic.cloudwatch_alerts.arn]
-  treat_missing_data = "notBreaching"
-}
-
-############################################
-# ALB Backend TLS Negotiation Errors
-############################################
-
-resource "aws_cloudwatch_metric_alarm" "alb_tls_errors" {
-  alarm_name          = "alb-tls-errors-${var.env}"
-  alarm_description   = "ALB failed to establish TLS with backend targets"
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 2
-  threshold           = 1
-  period              = 60
-  statistic           = "Sum"
-
-  namespace   = "AWS/ApplicationELB"
-  metric_name = "TargetTLSNegotiationErrorCount"
-
-  dimensions = {
-    LoadBalancer = aws_lb.alb.arn_suffix
-    TargetGroup  = aws_lb_target_group.eks_https.arn_suffix
   }
 
   alarm_actions      = [aws_sns_topic.cloudwatch_alerts.arn]

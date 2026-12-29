@@ -4,8 +4,16 @@
 
 resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.env}"
-  description = "Application Load Balancer security group"
+  description = "TLS Termination HTTPS to HTTP Security Group"
   vpc_id      = aws_vpc.main_vpc.id
+
+  ingress {
+    description = "HTTP from internet"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 
   ingress {
     description = "HTTPS from internet"
@@ -16,9 +24,9 @@ resource "aws_security_group" "alb_sg" {
   }
 
   egress {
-    description     = "HTTPS to EKS worker nodes"
-    from_port       = 30443
-    to_port         = 30443
+    description     = "HTTP to EKS worker nodes"
+    from_port       = 30080
+    to_port         = 30080
     protocol        = "tcp"
     security_groups = [aws_security_group.eks_node_sg.id]
   }
@@ -33,8 +41,8 @@ resource "aws_vpc_security_group_ingress_rule" "alb_to_eks" {
   security_group_id            = aws_security_group.eks_node_sg.id
   referenced_security_group_id = aws_security_group.alb_sg.id
 
-  from_port   = 30443
-  to_port     = 30443
+  from_port   = 30080
+  to_port     = 30080
   ip_protocol = "tcp"
 }
 
@@ -61,7 +69,9 @@ resource "aws_security_group" "endpoints_sg" {
   }
 }
 
+############################################
 # EKS Control Plane Security Group
+############################################
 
 resource "aws_security_group" "eks_cluster_sg" {
   name        = "eks-cluster-sg-${var.env}"
@@ -81,7 +91,9 @@ resource "aws_security_group" "eks_cluster_sg" {
   }
 }
 
+############################################
 # EKS Worker Node Security Group
+############################################
 
 resource "aws_security_group" "eks_node_sg" {
   name        = "eks-node-sg-${var.env}"
@@ -101,45 +113,59 @@ resource "aws_security_group" "eks_node_sg" {
   }
 }
 
+############################################
 # Worker Nodes to Kubernetes API Server
+############################################
 
 resource "aws_vpc_security_group_ingress_rule" "eks_api" {
   security_group_id            = aws_security_group.eks_cluster_sg.id
   referenced_security_group_id = aws_security_group.eks_node_sg.id
-  from_port                    = 443
-  to_port                      = 443
-  ip_protocol                  = "tcp"
+
+  from_port   = 443
+  to_port     = 443
+  ip_protocol = "tcp"
 }
 
+############################################
 # Control Plane to Kubelet
+############################################
 
 resource "aws_vpc_security_group_ingress_rule" "kubelet" {
   security_group_id            = aws_security_group.eks_node_sg.id
   referenced_security_group_id = aws_security_group.eks_cluster_sg.id
-  from_port                    = 10250
-  to_port                      = 10250
-  ip_protocol                  = "tcp"
+
+  from_port   = 10250
+  to_port     = 10250
+  ip_protocol = "tcp"
 }
 
+############################################
 # Control Plane to HTTPS Webhooks
+############################################
 
 resource "aws_vpc_security_group_ingress_rule" "webhooks" {
   security_group_id            = aws_security_group.eks_node_sg.id
   referenced_security_group_id = aws_security_group.eks_cluster_sg.id
-  from_port                    = 443
-  to_port                      = 443
-  ip_protocol                  = "tcp"
+
+  from_port   = 443
+  to_port     = 443
+  ip_protocol = "tcp"
 }
 
+############################################
 # Inter-Node Communication
+############################################
 
 resource "aws_vpc_security_group_ingress_rule" "node_communication" {
   security_group_id            = aws_security_group.eks_node_sg.id
   referenced_security_group_id = aws_security_group.eks_node_sg.id
-  ip_protocol                  = "-1"
+
+  ip_protocol = "-1"
 }
 
+############################################
 # Aurora PostgreSQL Security Group
+############################################
 
 resource "aws_security_group" "aurora_sg" {
   name        = "aurora-sg-${var.env}"
@@ -152,12 +178,15 @@ resource "aws_security_group" "aurora_sg" {
   }
 }
 
-# Allow EKS Worker Nodes to Access PostgreSQL
+############################################
+# EKS Worker Nodes to Aurora PostgreSQL
+############################################
 
 resource "aws_vpc_security_group_ingress_rule" "postgresql" {
   security_group_id            = aws_security_group.aurora_sg.id
   referenced_security_group_id = aws_security_group.eks_node_sg.id
-  from_port                    = 5432
-  to_port                      = 5432
-  ip_protocol                  = "tcp"
+
+  from_port   = 5432
+  to_port     = 5432
+  ip_protocol = "tcp"
 }

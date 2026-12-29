@@ -58,19 +58,3 @@ variable "eks_cluster_name" {
   type        = string
   default     = "aws-eks-cluster"
 }
-
-#####################
-# Certificate Manager
-######################
-
-variable "domain_name" {
-  description = "Domain name for the ALB certificate"
-  type        = string
-  default     = "app.example.com"
-}
-
-variable "hosted_zone_name" {
-  description = "Route 53 public hosted zone"
-  type        = string
-  default     = "example.com"
-}
